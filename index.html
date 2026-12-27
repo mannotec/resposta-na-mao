@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resposta na Mão — Mannotec</title>
+<meta name="description" content="O cliente pergunta, a ferramenta sugere a resposta com os dados da tua loja, tu revês e envias.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#7a1f2b">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{--bg:#faf3f4;--card:#fff;--ink:#2b1418;--mut:#7d5f66;--acc:#b03040;--acc2:#7a1f2b;--line:#eed9dc}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,var(--acc2),var(--acc));color:#fff;padding:22px 16px}
+header h1{margin:0;font-size:26px}header p{margin:6px 0 0;opacity:.94;max-width:640px}
+main{max-width:880px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+label{font-weight:650;display:block;margin:12px 0 6px}label:first-child{margin-top:0}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit;background:#fff}
+textarea{min-height:90px;resize:vertical}
+.hint{color:var(--mut);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:13px 18px;font:inherit;font-weight:700;cursor:pointer;background:var(--acc);color:#fff}
+button.sec{background:#f7e3e6;color:var(--acc2)}
+pre{white-space:pre-wrap;background:#fdf1f2;border:1px solid var(--line);border-radius:10px;padding:14px;font:inherit;line-height:1.55}
+.err{color:#a11;font-weight:650}
+footer{color:var(--mut);text-align:center;padding:8px 16px 28px;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<h1>Resposta na Mão</h1>
+<p>Configura os dados da loja uma vez. Depois colas a pergunta do cliente e recebes a resposta sugerida, pronta a rever e enviar no WhatsApp ou Instagram.</p>
+</header>
+<main>
+<section class="card">
+<h2 style="margin-top:0">A tua loja</h2>
+<label for="loja">Nome da loja</label>
+<input id="loja" placeholder="Ex.: Café Central">
+<label for="horario">Horário</label>
+<input id="horario" placeholder="Ex.: seg–sáb 8h–19h, dom 9h–13h">
+<label for="morada">Morada</label>
+<input id="morada" placeholder="Ex.: Rua Direita 12, Castelo Branco">
+<label for="entrega">Entregas</label>
+<input id="entrega" placeholder="Ex.: entregamos na cidade, mínimo 10 €, taxa 2 €">
+<label for="pagamento">Pagamentos aceites</label>
+<input id="pagamento" placeholder="Ex.: MB Way, multibanco e dinheiro">
+<label for="faq">Perguntas frequentes tuas (pergunta = resposta, uma por linha)</label>
+<textarea id="faq" placeholder="Ex.:&#10;tem bolo de cenoura = Temos sim, fatia a 2,50 €.&#10;aceita encomenda de bolo inteiro = Aceitamos com 2 dias de antecedência."></textarea>
+</section>
+<section class="card">
+<label for="pergunta">Pergunta do cliente</label>
+<textarea id="pergunta" style="min-height:70px" placeholder="Cola aqui a mensagem do cliente…"></textarea>
+<label for="tom">Tom</label>
+<select id="tom"><option value="simpatico">Simpático</option><option value="direto">Direto</option><option value="formal">Formal</option></select>
+</section>
+<div class="row">
+<button id="gerar">Sugerir resposta</button>
+<button class="sec" id="exemplo">Ver com exemplo</button>
+</div>
+<p class="err" id="erro" role="alert"></p>
+<section class="card" id="resultado" hidden>
+<pre id="resposta"></pre>
+<div class="row">
+<button class="sec" data-copy>Copiar resposta</button>
+<button class="sec" id="baixar">Descarregar (.txt)</button>
+<button class="sec" id="exportar">Exportar loja (JSON)</button>
+<button class="sec" id="importarBtn">Importar loja</button>
+<input type="file" id="importar" accept="application/json" hidden>
+<button class="sec" id="prompt">Copiar prompt para IA</button>
+</div>
+<p class="hint">A sugestão usa só os dados que configuraste. Se a pergunta for sobre algo que não está aqui, a ferramenta diz-te em vez de inventar.</p>
+</section>
+</main>
+<footer>Um produto <a href="https://github.com/mannotec">Mannotec</a> · Contacto: nascimentodeoliveirawellison@gmail.com</footer>
+<script>
+const $=id=>document.getElementById(id);
+const CAMPOS=["loja","horario","morada","entrega","pagamento","faq","pergunta","tom"];
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+function gerar(){
+  const v={};CAMPOS.forEach(k=>v[k]=$(k).value.trim());
+  if(!v.pergunta){$("erro").textContent="Cola a pergunta do cliente.";return;}
+  $("erro").textContent="";
+  const q=norm(v.pergunta);
+  const abertura=v.tom==="formal"?"Bom dia. Obrigado pelo contacto.":v.tom==="direto"?"Olá!":"Olá! Obrigado pela mensagem 😊";
+  const fecho=v.tom==="formal"?"Ficamos ao dispor.":v.tom==="direto"?"Qualquer dúvida, diga.":"Se precisar de mais alguma coisa, é só dizer!";
+  let corpo=null;
+  const faqs=v.faq.split(/\n+/).map(l=>l.split("=")).filter(p=>p.length>=2).map(p=>({p:norm(p[0].trim()),r:p.slice(1).join("=").trim()}));
+  const match=faqs.map(f=>({f,n:f.p.split(/\s+/).filter(w=>w.length>2&&q.includes(w)).length})).sort((a,b)=>b.n-a.n)[0];
+  if(match&&match.n>=2)corpo=match.f.r;
+  else if(/horario|hora|abre|fecha|aberto|fechado|funciona/.test(q)&&v.horario)corpo="O nosso horário é: "+v.horario+".";
+  else if(/onde|morada|endereco|fica|localizacao/.test(q)&&v.morada)corpo="Estamos em "+v.morada+".";
+  else if(/entrega|entregam|domicilio|delivery|envia/.test(q)&&v.entrega)corpo="Sobre entregas: "+v.entrega+".";
+  else if(/pagamento|pagar|mb ?way|cartao|multibanco|dinheiro|pix/.test(q)&&v.pagamento)corpo="Aceitamos "+v.pagamento+".";
+  else if(/preco|quanto custa|valor/.test(q))corpo=null;
+  if(corpo){
+    $("resposta").textContent=abertura+"\n"+corpo+"\n"+fecho+(v.loja?"\n— "+v.loja:"");
+  }else{
+    $("resposta").textContent="⚠️ Não tenho dados da loja para responder a isto sem inventar.\n\nPergunta: "+v.pergunta+"\n\nAcrescenta a resposta às perguntas frequentes (pergunta = resposta) e gera outra vez — da próxima já sai automática.";
+  }
+  window._prompt="Responde a esta mensagem de cliente em português, tom "+v.tom+", usando SOMENTE os dados da loja abaixo. Se faltar informação, diz que vais confirmar em vez de inventar.\n\nLoja: "+v.loja+"\nHorário: "+v.horario+"\nMorada: "+v.morada+"\nEntregas: "+v.entrega+"\nPagamentos: "+v.pagamento+"\nFAQ: "+v.faq+"\n\nCliente: "+v.pergunta;
+  $("resultado").hidden=false;$("resultado").scrollIntoView({behavior:"smooth"});
+}
+$("gerar").onclick=gerar;
+$("exemplo").onclick=()=>{$("loja").value="Café Central";$("horario").value="seg–sáb 8h–19h, dom 9h–13h";$("morada").value="Rua Direita 12, Castelo Branco";$("entrega").value="entregamos na cidade, mínimo 10 €, taxa 2 €";$("pagamento").value="MB Way, multibanco e dinheiro";$("faq").value="tem bolo de cenoura = Temos sim, fatia a 2,50 €, feito hoje de manhã.";$("pergunta").value="Olá, vocês têm bolo de cenoura hoje?";gerar();};
+function baixar(nome,texto,tipo){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([texto],{type:tipo}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}
+async function copiar(texto,btn){try{await navigator.clipboard.writeText(texto);const t=btn.textContent;btn.textContent="Copiado ✓";setTimeout(()=>btn.textContent=t,2000);}catch(e){$("erro").textContent="Não consegui copiar automaticamente. Seleciona o texto e copia manualmente.";}}
+document.querySelector("[data-copy]").onclick=e=>copiar($("resposta").textContent,e.target);
+$("baixar").onclick=()=>baixar("resposta.txt",$("resposta").textContent,"text/plain");
+$("exportar").onclick=()=>{const d={};CAMPOS.forEach(k=>d[k]=$(k).value);baixar("loja-dados.json",JSON.stringify(d,null,2),"application/json");};
+$("importarBtn").onclick=()=>$("importar").click();
+$("importar").onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());CAMPOS.forEach(k=>{if(d[k]!=null)$(k).value=d[k];});gerar();}catch(_){$("erro").textContent="Ficheiro inválido. Importa um JSON exportado por esta ferramenta.";}};
+$("prompt").onclick=e=>copiar(window._prompt||"",e.target);
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
